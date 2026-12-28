@@ -6,7 +6,7 @@ this project.
 
 **[Website and download](https://patrickwalshcreates.github.io/toy-story-2-mac/)**
 
-**Windows: coming soon.** The version for 64-bit Windows is in this source and has run under Wine. It is released once it has
+**Modern Windows version: coming soon.** The version for 64-bit Windows 10 and 11 is in this source and has run under Wine. It is released once it has
 been tested on a real PC.
 
 - 60 pictures a second, drawn at 2560 × 1440, up to 3840 × 2160
@@ -17,7 +17,7 @@ been tested on a real PC.
 ## You need
 
 - An Apple Silicon Mac with macOS 15 or later, and Apple's free Command Line Tools (the launcher offers to install them)
-- Windows, when released: a PC with 64-bit Windows 10 or 11 and a graphics card with a Vulkan driver. All that is needed to build comes with it
+- Modern Windows version, when released: a PC with 64-bit Windows 10 or 11 and a graphics card with a Vulkan driver. All that is needed to build comes with it
 - An ISO image of your own English PC disc from 1999, and 2 GB of free disk space for the build
 
 ## Building it
