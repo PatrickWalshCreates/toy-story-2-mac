@@ -11,6 +11,7 @@ been tested on a real PC.
 
 - 60 pictures a second, drawn at 2560 × 1440, up to 3840 × 2160
 - Widescreen that shows more of the world at the sides (16:10, 16:9, 21:9), or the original 4:3
+- Full draw distance: characters, coins and scenery no longer pop in and out. F1 > Graphics > Draw Distance goes back to the original
 - Keyboard and gamepad, with the analog stick; F1 opens picture, sound and control settings
 - All 15 levels, the films, music and saves. F1 > Extras can open all levels and give endless lives or energy
 

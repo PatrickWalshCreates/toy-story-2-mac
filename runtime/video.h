@@ -12,3 +12,4 @@ void gdi_init(void);                            /* gdi.c */
 uint32_t gdi_paper(void);
 void sound_film(void (*fn)(float *sum, int frames, void *user), void *user);     /* dsound.c: a film's sound; NULL: none */
 extern float video_wide;                        /* the 3D's width in 4:3 pictures (1: as the game has it) */
+extern float video_depth_push;                  /* what is drawn lies further back, by this over its distance (0: where it is) */

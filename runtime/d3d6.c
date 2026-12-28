@@ -976,7 +976,7 @@ static void emit(const Vert *p) {                                   /* a clipped
         float q = 1.0f / p[k].w;
         o[k].x = (vp[0] + (1.0f + p[k].x * q) * vp[2] * 0.5f) * tgt.sx + tgt.ox;
         o[k].y = (vp[1] + (1.0f - p[k].y * q) * vp[3] * 0.5f) * tgt.sy;
-        o[k].ooz = ((vp[4] + p[k].z * q * (vp[5] - vp[4])) * 65535.0f) - (float)rs[47] * 2.0f;
+        o[k].ooz = ((vp[4] + p[k].z * q * (vp[5] - vp[4])) * 65535.0f) - (float)rs[47] * 2.0f + video_depth_push * q;
         o[k].oow = q;
         o[k].r = p[k].r; o[k].g = p[k].g; o[k].b = p[k].b; o[k].a = p[k].a;
         o[k].sow = cur.tex ? p[k].u * (float)cur.tex->w[0] * q : 0;
@@ -985,6 +985,7 @@ static void emit(const Vert *p) {                                   /* a clipped
     }
     add_tri(&o[0], &o[1], &o[2]);
 }
+float video_depth_push;
 float video_wide = 1;                           /* how much wider than the game's 4:3 the picture is */
 static float dist(const Vert *p, int plane) {
     switch (plane) {
@@ -1058,7 +1059,7 @@ static void screen_triangle(const Vert *a, const Vert *b, const Vert *d) {      
         if (!isfinite(p->x) || !isfinite(p->y)) return;
         float q = p->w > 0 ? p->w : 1.0f;
         o[k].x = p->x * tgt.sx + tgt.ox; o[k].y = p->y * tgt.sy;          /* whole pixels meet at their edges, at any size */
-        o[k].ooz = p->z * 65535.0f - (float)rs[47] * 2.0f; o[k].oow = q;
+        o[k].ooz = p->z * 65535.0f - (float)rs[47] * 2.0f + video_depth_push * q; o[k].oow = q;
         o[k].r = p->r; o[k].g = p->g; o[k].b = p->b; o[k].a = p->a;
         o[k].sow = cur.tex ? p->u * (float)cur.tex->w[0] * q : 0;
         o[k].tow = cur.tex ? p->v * (float)cur.tex->h[0] * q : 0;

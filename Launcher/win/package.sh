@@ -5,7 +5,7 @@
 # the program folder of "Need for Speed Classics" for Windows. The Mac launcher in work/release draws the icon.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-VERSION=0.1.0; NAME='Buzz Lightyear to the Rescue'; W=Shared/Launcher/win
+VERSION=0.1.1; NAME='Buzz Lightyear to the Rescue'; W=Shared/Launcher/win
 export KIT="${KIT:-work/win/kit}"; WEBVIEW="${WEBVIEW:-work/win/WebView2Loader.dll}"
 MAC="${MAC:-work/release/$NAME.app/Contents/MacOS/BuzzToTheRescue}"; LLVM="${LLVM:-/opt/homebrew/opt/llvm}"
 out=work/release; mkdir -p "$out"; stage=$(mktemp -d "$out/stage.XXXXXX"); app="$stage/windows"; mkdir -p "$app/port/tools"
