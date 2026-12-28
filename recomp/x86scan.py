@@ -1,0 +1,258 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Recursive-descent scan of 32-bit x86 code (LE or PE executables): functions, jump tables, instruction statistics.
+
+Seeds: the entry point; direct call targets; relocated pointers into code that sit in data (function-pointer tables)
+or in the operands of decoded instructions (`push offset f`, `mov eax, offset f`). A relocated pointer that lies in the
+code section but outside every decoded instruction is data inside code and is not a seed. A seed that is only a pointer
+(never called) must decode as plausible code, else it is dropped.
+
+Usage: python3 x86scan.py <exe>
+"""
+import collections
+import struct
+import sys
+
+import capstone
+from capstone import x86 as X
+
+from le import LE
+from pe import PE
+
+GRP_CALL, GRP_RET, GRP_JUMP = capstone.CS_GRP_CALL, capstone.CS_GRP_RET, capstone.CS_GRP_JUMP
+# instructions a 1995-2000 compiler never emits in normal code: a pointer-only seed that reaches one is data
+IMPLAUSIBLE = {'arpl', 'aaa', 'aas', 'daa', 'das', 'aam', 'aad', 'into', 'hlt', 'int3', 'salc', 'insb', 'insd',
+               'outsb', 'outsd', 'icebp', 'fwait', 'lock', 'bound', 'retf', 'ljmp', 'lcall', 'les', 'lds', 'sldt'}
+
+
+class Image:
+    def __init__(self, lo, img, code_ranges, relocs, imports=None, kind='le'):
+        self.lo, self.img, self.code, self.relocs = lo, img, code_ranges, set(relocs)
+        self.imports = imports or {}
+        self.kind = kind
+        self.cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        self.cs.detail = True
+        self._cache = {}
+        self.written = set()            # code addresses the program stores to: operands it patches (x86lift reads them live)
+
+    def in_code(self, a):
+        return any(b <= a < e for b, e in self.code)
+
+    def in_image(self, a):
+        return self.lo <= a < self.lo + len(self.img)
+
+    def u32(self, a):
+        return struct.unpack_from('<I', self.img, a - self.lo)[0]
+
+    def insn(self, a):
+        i = self._cache.get(a)
+        if i is None:
+            try:
+                i = next(self.cs.disasm(bytes(self.img[a - self.lo:a - self.lo + 16]), a, 1))
+            except StopIteration:
+                i = False
+            if len(self._cache) >= 100000:        # a decoded instruction takes kilobytes: a big game needed 8 GB
+                self._cache.clear()
+            self._cache[a] = i
+        return i
+
+
+class GuessedRelocs:
+    """Stands in for a PE's base relocations when its table was stripped (NFS Porsche Unleashed 3.5 as patched by Verok):
+    an address counts as relocated when the 32-bit value there points into the image. Iterating gives the aligned dwords
+    outside the code that point into it (function-pointer tables); a wrong one is dropped later as implausible code.
+    Operands are taken at the place the decoder gives for them (walk)."""
+
+    def __init__(self, im):
+        self.im, self.hi = im, im.lo + len(im.img)
+
+    def __contains__(self, a):
+        return self.im.lo <= a <= self.hi - 4 and self.im.lo + 0x1000 <= self.im.u32(a) < self.hi
+
+    def __iter__(self):
+        im = self.im
+        # up to the last byte that is not zero: Stunt Track Driver 2 has 88 MB of blank data after it. Zeros point nowhere.
+        end = len(bytes(im.img).rstrip(b'\0')) + 3 & ~3
+        lo, hi = min(b for b, _ in im.code), max(e for _, e in im.code)
+        for k, (v,) in enumerate(struct.iter_unpack('<I', bytes(im.img[:min(end, len(im.img) & ~3)]))):
+            if lo <= v < hi and im.in_code(v) and not im.in_code(im.lo + 4 * k):
+                yield im.lo + 4 * k
+
+    def __len__(self):
+        return sum(1 for _ in self)
+
+
+def load(path, base=None):
+    """(Image, entry). A PE DLL may be relocated to `base`; its exports become extra seeds (im.seeds)."""
+    data = open(path, 'rb').read()
+    pe_off = struct.unpack_from('<I', data, 0x3c)[0] if len(data) > 0x40 else 0
+    if data[pe_off:pe_off + 4] == b'PE\0\0':
+        pe = PE(data)
+        lo, img, relocs, imports = pe.image(base)
+        im = Image(lo, img, pe.code, relocs, imports, 'pe')
+        im.seeds = set(a for a in pe.exports.values() if im.in_code(a))
+        im.exports = pe.exports
+        if not relocs:
+            im.relocs = GuessedRelocs(im)
+        return im, lo + pe.entry_rva
+    le = LE(data)
+    lo, img, _ = le.image()
+    code = [(o['base'], o['base'] + o['vsize']) for o in le.objects if o['flags'] & 4 and o['flags'] & 0x2000]
+    entry = le.objects[le.eip_obj - 1]['base'] + le.eip
+    return Image(lo, img, code, le.relocs, None, 'le'), entry
+
+
+load_le = load
+
+
+def jump_table(im, i):
+    """jmp dword ptr [reg*4 + table], or [reg + table] with the index already scaled (Watcom: jmp cs:[ebx+table]):
+    the table's targets (relocated entries pointing into code)."""
+    op = i.operands[0]
+    if op.type != X.X86_OP_MEM:
+        return None
+    one_reg = (op.mem.base != 0) != (op.mem.index != 0)
+    if not ((op.mem.scale == 4 and op.mem.base == 0 and op.mem.index != 0) or (op.mem.scale == 1 and one_reg)):
+        return None
+    t, out = op.mem.disp & 0xffffffff, []
+    skip = 0                                  # unused low indexes (a table based at index 2): zero, not relocated
+    while skip < 8 and t not in im.relocs and im.lo <= t < im.lo + len(im.img) - 4 and im.u32(t) == 0:
+        t += 4
+        skip += 1
+    # an unused index 0 that overlaps the bytes before the table (MSVC 6 memcpy: jmp [ecx*4 + table - 4] with ecx
+    # 1..3; NFS Porsche Unleashed): not relocated, the next entry is
+    if not skip and t not in im.relocs and t + 4 in im.relocs and im.in_code(im.u32(t + 4)):
+        t += 4
+    while t in im.relocs and im.in_code(im.u32(t)):
+        out.append(im.u32(t))
+        t += 4
+    # a table indexed from its end with a negative index (MSVC 6 memcpy: sub ecx, 4; jb; jmp [ecx*4 + end], ecx -4..-1)
+    b = (op.mem.disp & 0xffffffff) - 4
+    k = 0
+    while not out and k < 4 and op.mem.scale == 4 and b - 4 * k in im.relocs and im.in_code(im.u32(b - 4 * k)):
+        k += 1
+    if not out and k:
+        out = [im.u32(b - 4 * j) for j in range(k)]
+    # the same counted down to 0 (MSVC 6 memmove: neg ecx; jmp [ecx*4 + end], ecx -7..0): the seven before it too
+    if out and op.mem.scale == 4 and im.lo <= i.address - 2 and im.u32(i.address - 2) & 0xffff == 0xd9f7:
+        t = op.mem.disp & 0xffffffff
+        out = [im.u32(t - 4 * j) for j in range(7, 0, -1) if t - 4 * j in im.relocs and im.in_code(im.u32(t - 4 * j))] + out
+    return out or None
+
+
+def operand_places(i):
+    """Offsets of an instruction's 32-bit displacement and immediate."""
+    e = i.encoding
+    return [o for o, n in ((e.disp_offset, e.disp_size), (e.imm_offset, e.imm_size)) if o and n == 4]
+
+
+def walk(im, f, stats=None, refs=None, strict=False):
+    """Blocks of the function at f. Returns (instruction addresses, jump tables, call targets, ok). strict: gives up (not
+    ok) at the first instruction that is not plausible code, instead of decoding megabytes of blank data behind it."""
+    seen, work, jt, calls = set(), [f], {}, set()
+    while work:
+        a = work.pop()
+        while a not in seen:
+            i = im.insn(a)
+            if not i or strict and (i.mnemonic in IMPLAUSIBLE or not im.in_code(a)):
+                return seen, jt, calls, False
+            seen.add(a)
+            m = i.mnemonic.replace('notrack ', '')
+            d = i.operands[0] if m == 'mov' else None      # a store at a fixed address inside the code: self-modifying
+            if d and d.type == X.X86_OP_MEM and not d.mem.base and not d.mem.index and im.in_code(d.mem.disp & 0xffffffff):
+                im.written.add(d.mem.disp & 0xffffffff)
+            if stats is not None:
+                stats[m] += 1
+            if refs is not None:
+                guessed = isinstance(im.relocs, GuessedRelocs)
+                for k in operand_places(i) if guessed else range(i.size - 3):
+                    if a + k in im.relocs:
+                        refs.add(a + k)
+            g = set(i.groups)
+            nxt = a + i.size
+            if GRP_CALL in g:
+                op = i.operands[0]
+                if op.type == X.X86_OP_IMM:
+                    calls.add(op.imm)
+                a = nxt
+                continue
+            if GRP_RET in g or m in ('iretd', 'iret', 'hlt', 'ud2'):
+                break
+            if GRP_JUMP in g or m in ('loop', 'loope', 'loopne', 'jecxz', 'jcxz'):
+                op = i.operands[0]
+                if op.type == X.X86_OP_IMM:
+                    work.append(op.imm)
+                    if m == 'jmp':
+                        break
+                    a = nxt
+                    continue
+                if m == 'jmp':
+                    t = jump_table(im, i)
+                    if t:
+                        jt[a] = t
+                        work.extend(t)
+                    break
+            a = nxt
+    return seen, jt, calls, True
+
+
+def plausible(im, f):
+    if not im.in_code(f):
+        return False
+    return walk(im, f, strict=True)[3]
+
+
+def scan(im, entry):
+    """Returns (functions, stats, jump tables, instruction count, rejected pointer seeds)."""
+    r = scan1(im, entry)
+    return scan1(im, entry) if im.written else r     # again: a patched operand's address looked like a function pointer
+
+
+def scan1(im, entry):
+    called, ptrs = ({entry} if im.in_code(entry) else set()) | getattr(im, 'seeds', set()), set()
+    for r in im.relocs:                       # pointers stored in data
+        if not im.in_code(r) and im.in_code(im.u32(r)):
+            ptrs.add(im.u32(r))
+    funcs, jt, done, rejected = set(), {}, set(), set()
+    stats = collections.Counter()
+    insns = 0
+    while True:
+        todo = [f for f in called | ptrs if f not in done]
+        if not todo:
+            break
+        for f in todo:
+            done.add(f)
+            if f not in called and not plausible(im, f):
+                rejected.add(f)
+                continue
+            refs = set()
+            seen, fj, calls, ok = walk(im, f, stats, refs)
+            insns += len(seen)
+            funcs.add(f)
+            jt.update(fj)
+            called |= {c for c in calls if im.in_code(c)}
+            for r in refs:                    # relocated operands of decoded instructions
+                t = im.u32(r)
+                if im.in_code(t) and t not in im.written and not any(t in v for v in fj.values()):
+                    ptrs.add(t)
+    return funcs, stats, jt, insns, rejected
+
+
+def main(argv):
+    im, entry = load(argv[1])
+    funcs, stats, jt, insns, rejected = scan(im, entry)
+    print('%s: functions %d, instructions %d (with overlap), jump tables %d (%d targets), pointer seeds rejected %d' % (
+        im.kind, len(funcs), insns, len(jt), sum(len(v) for v in jt.values()), len(rejected)))
+    fpu = sum(n for m, n in stats.items() if m.startswith('f'))
+    print('x87 instructions %d' % fpu)
+    print('top 70:', ' '.join('%s:%d' % kv for kv in stats.most_common(70)))
+    rare = sorted((n, m) for m, n in stats.items() if n < 30)
+    print('rare:', ' '.join('%s:%d' % (m, n) for n, m in rare))
+    if im.imports:
+        calls = collections.Counter()
+        for a in im.relocs:
+            pass
+        print('imports: %d' % len(im.imports))
+
+
+if __name__ == '__main__':
+    main(sys.argv)

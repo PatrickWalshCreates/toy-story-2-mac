@@ -1,0 +1,11 @@
+# Your discs, and everything made from them, stay on your computer
+*.iso
+*.bin
+*.cdr
+*.app/
+*.dmg
+*.exe
+work/
+.DS_Store
+__pycache__/
+*.o

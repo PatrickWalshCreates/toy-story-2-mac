@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Buzz Lightyear to the Rescue</title>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     The launcher's page on Windows, laid out like the Mac's (Launcher/main.swift). The artwork is Launcher/Art.swift drawn on a
+     canvas. No picture from the game is here: the title picture comes from the player's own disc. -->
+<style>
+:root { --night: #080f26; --orange: #ff8514; --yellow: #ffdb24; --face: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+[hidden] { display: none !important }
+html, body { width: 720px; height: 610px; overflow: hidden; background: var(--night); color: #fff; font: 400 14px/1.35 var(--face); user-select: none; cursor: default }
+button, select { font: inherit; color: inherit }
+:focus-visible { outline: 3px solid #fff; outline-offset: 1px }
+#art, #picture { position: absolute; left: 0; top: 0; width: 720px; height: 440px; object-fit: cover }
+#over { position: absolute; inset: 0; border: 5px solid var(--orange); border-radius: 8px; pointer-events: none; z-index: 5 }
+#row { position: absolute; left: 24px; right: 24px; top: 456px; height: 62px; display: flex; align-items: center; gap: 14px }
+#row > p, #work { flex: 1 } #row > p { color: rgba(255,255,255,.88) }
+.big { border: 0; border-radius: 9px; height: 46px; min-width: 170px; background: linear-gradient(var(--yellow), var(--orange)); color: #000; font-size: 19px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; gap: 10px }
+.big.wide { flex: 1 } .big:hover { filter: brightness(1.07) } .big:active { filter: brightness(.93) } .big:disabled { opacity: .5; filter: none }
+.small { border: 0; border-radius: 7px; height: 34px; padding: 0 14px; background: rgba(255,255,255,.14); white-space: nowrap }
+.small:hover { background: rgba(255,255,255,.24) } .small:disabled { opacity: .5 }
+#track { height: 7px; border-radius: 4px; background: rgba(255,255,255,.16); overflow: hidden; margin-bottom: 8px }
+#track i { display: block; height: 100%; width: 0; background: var(--orange); border-radius: 4px; transition: width .4s ease-out }
+#work > div:last-child { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.88) }
+#foot { position: absolute; left: 24px; right: 24px; top: 546px; display: flex; align-items: center; gap: 14px }
+select { height: 34px; width: 190px; border-radius: 7px; border: 1px solid rgba(255,255,255,.2); background: #1a2340; padding: 0 8px }
+#foot label { display: flex; align-items: center; gap: 9px } #foot .gap { flex: 1 }
+input[type=checkbox] { appearance: none; width: 40px; height: 22px; border-radius: 11px; background: rgba(255,255,255,.22); position: relative; transition: background .15s }
+input[type=checkbox]::after { content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 9px; background: #fff; transition: left .15s }
+input[type=checkbox]:checked { background: var(--orange) } input[type=checkbox]:checked::after { left: 20px }
+#menu { position: absolute; right: 24px; top: 372px; width: 252px; z-index: 4; padding: 5px; border-radius: 9px; background: #1c2542; box-shadow: 0 8px 26px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.14) }
+#menu button { display: block; width: 100%; text-align: left; border: 0; border-radius: 5px; background: none; padding: 5px 10px }
+#menu button:hover, #menu button:focus { background: var(--orange); color: #000; outline: 0 }
+#menu hr { border: 0; border-top: 1px solid rgba(255,255,255,.14); margin: 4px 8px }
+#problem { position: absolute; left: 12px; right: 12px; top: 12px; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 10px; background: rgba(0,0,0,.88); box-shadow: 0 0 0 1px rgba(255,133,20,.7) }
+#problem p { flex: 1; white-space: pre-line; overflow-wrap: anywhere; user-select: text }
+#sheet { position: absolute; inset: 0; z-index: 6; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center }
+#sheet > div { width: 500px; padding: 20px 24px; border-radius: 12px; background: #141c36; box-shadow: 0 12px 40px #000, 0 0 0 1px rgba(255,255,255,.14) }
+#sheet h2 { font-size: 20px } #sheet h3 { font-size: 15px; color: var(--orange); margin: 12px 0 4px }
+#sheet table { border-collapse: collapse } #sheet td { padding: 3px 0; vertical-align: top } #sheet td:first-child { width: 112px; font-weight: 600 }
+#sheet p { margin: 14px 0; color: rgba(255,255,255,.7) } #sheet .small { float: right; background: var(--orange); color: #000; font-weight: 600 }
+</style>
+</head>
+<body>
+<canvas id="art" role="img" aria-label="Toy Story 2: Buzz Lightyear to the Rescue"></canvas>
+<img id="picture" alt="Toy Story 2: Buzz Lightyear to the Rescue" hidden>
+<div id="over" hidden></div>
+<div id="row">
+  <p id="ask">Choose an ISO image of your own disc, or drop it here.</p>
+  <div id="work" hidden><div id="track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div><span id="step" aria-live="polite"></span><span id="percent"></span></div></div>
+  <button id="big" class="big"></button>
+  <button id="update" class="small" data-do="pick" title="This launcher can build a newer version. Your saves are kept.">Update…</button>
+  <button id="more" class="small" aria-haspopup="menu" aria-label="More">•••</button>
+  <button id="cancel" class="small" data-do="cancel">Cancel</button>
+</div>
+<div id="foot">
+  <select id="screen" aria-label="Display"></select>
+  <label><input type="checkbox" id="sound"> Sound</label>
+  <span class="gap"></span>
+  <button class="small" data-do="controls">Controls…</button>
+</div>
+<div id="menu" role="menu" hidden>
+  <button role="menuitem" data-do="saves">Show Saves and Log</button><hr>
+  <button role="menuitem" data-do="pick">Build Again from Disc Image…</button>
+  <button role="menuitem" data-do="remove">Remove Built Game…</button><hr>
+  <button role="menuitem" data-do="logs">Show Launcher Logs</button>
+</div>
+<div id="problem" role="alert" hidden><p></p><button class="small" data-do="logs">Show Logs</button><button class="small" data-do="dismiss" aria-label="Dismiss">✕</button></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Controls" hidden><div>
+  <h2>Controls</h2>
+  <h3>Buzz</h3>
+  <table>
+    <tr><td>Arrow keys</td><td>Move</td></tr>
+    <tr><td>Space</td><td>Jump. Again in the air: jump higher</td></tr>
+    <tr><td>Left Ctrl</td><td>Laser. Hold it to charge</td></tr>
+    <tr><td>Left Shift</td><td>Spin attack. Hold it to charge</td></tr>
+    <tr><td>Tab</td><td>Look through the visor</td></tr>
+    <tr><td>Q</td><td>Lock on to a target</td></tr>
+    <tr><td>Del, Page Down</td><td>Turn the camera</td></tr>
+  </table>
+  <h3>Anywhere</h3>
+  <table>
+    <tr><td>Enter</td><td>Pause</td></tr>
+    <tr><td>Space, Esc</td><td>In menus: choose, go back</td></tr>
+    <tr><td>F1</td><td>Picture, sound, controls and extras</td></tr>
+    <tr><td>Alt+Enter</td><td>Full screen or a window</td></tr>
+    <tr><td>Alt+F4</td><td>Quit</td></tr>
+  </table>
+  <p>A gamepad works too, best with its left stick. The game’s own options can change the keys.</p>
+  <button class="small done">Done</button>
+</div></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), host = window.chrome && chrome.webview;
+const tell = (cmd, more) => host && host.postMessage(Object.assign({ cmd }, more));
+let state = { phase: 'needsDisc' }, shownUrl = '';
+
+/* ---- artwork, from Art.swift */
+const night = 'rgb(8,15,38)', blue = 'rgb(13,61,148)', violet = 'rgb(92,41,158)', orange = 'rgb(255,133,20)', yellow = 'rgb(255,219,36)', green = 'rgb(102,199,56)';
+function fade(c, x0, y0, x1, y1, colors) { const g = c.createLinearGradient(x0, y0, x1, y1); colors.forEach((k, i) => g.addColorStop(i / (colors.length - 1), k)); return g; }
+function sky(c, w, h) {
+  c.fillStyle = fade(c, 0, 0, w * .4, h, [night, blue, violet]); c.fillRect(0, 0, w, h);
+  let s = 1999n; const mask = (1n << 64n) - 1n, random = () => { s = (s * 6364136223846793005n + 1442695040888963407n) & mask; return Number(s >> 40n) / 16777216; };
+  for (let i = 0; i < 110; i++) {
+    const x = random() * w, y = random() * h, r = (.4 + random() * random() * 1.8) * Math.min(w, h) / 400;
+    c.fillStyle = `rgba(255,255,255,${.35 + .6 * random()})`; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  }
+  const r = Math.max(w, h) * 1.1;
+  c.save(); c.shadowColor = 'rgba(102,199,56,.9)'; c.shadowBlur = Math.min(w, h) * .14 * devicePixelRatio;
+  c.fillStyle = fade(c, 0, h * .86, 0, h * 1.08, [green, 'rgb(8,51,31)']); c.beginPath(); c.arc(w * .55, h * .86 + r, r, 0, 7); c.fill(); c.restore();
+}
+/* A toy rocket, nose up, w wide and 1.92 w high, turned about its middle */
+function rocket(c, x, y, w) {
+  const layer = document.createElement('canvas'), px = devicePixelRatio, size = Math.ceil(w * 2.4); layer.width = layer.height = size * px;
+  const d = layer.getContext('2d'), edge = 'rgb(31,31,31)'; d.scale(px, px); d.translate(size / 2, size / 2); d.rotate(24 * Math.PI / 180); d.scale(w, w); d.translate(-.5, -.96);
+  d.lineWidth = .022; d.lineJoin = 'round'; d.strokeStyle = edge;
+  const draw = (p, colors) => { d.fillStyle = fade(d, .2, 0, .8, 0, colors); d.fill(p); d.stroke(p); };
+  draw(new Path2D('M.38 1.36Q.33 1.66 .5 1.88Q.67 1.66 .62 1.36Z'), [orange, yellow, orange]);
+  draw(new Path2D('M.3 .86Q.04 1.06 .05 1.48Q.18 1.3 .34 1.28Z'), [violet, 'rgb(153,92,219)']);
+  draw(new Path2D('M.7 .86Q.96 1.06 .95 1.48Q.82 1.3 .66 1.28Z'), [violet, 'rgb(153,92,219)']);
+  const hull = new Path2D('M.5 .04C.8 .34 .82 .98 .66 1.38L.34 1.38C.18 .98 .2 .34 .5 .04Z');
+  draw(hull, ['#fff', 'rgb(237,237,237)', 'rgb(168,168,168)']);
+  d.save(); d.clip(hull);
+  d.fillStyle = fade(d, .25, 0, .75, 0, ['rgb(237,51,46)', 'rgb(158,15,20)']); d.fillRect(0, 0, 1, .36);
+  d.fillStyle = green; d.fillRect(0, 1.12, 1, .1); d.beginPath(); d.moveTo(0, .36); d.lineTo(1, .36); d.stroke(); d.restore(); d.stroke(hull);
+  draw(new Path2D('M.37 .65A.13 .13 0 1 0 .63 .65A.13 .13 0 1 0 .37 .65Z'), ['rgb(143,219,255)', 'rgb(26,107,204)']);
+  c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 24 * px; c.shadowOffsetY = 8 * px; c.drawImage(layer, x - size / 2, y - size / 2, size, size); c.restore();
+}
+function lettering(c, text, x, y, size, colors) {
+  c.save(); c.font = `italic 900 ${size}px "Segoe UI Black", "Arial Black", "Segoe UI", sans-serif`; c.translate(x, y); c.scale(1.12, 1);
+  c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 4 * devicePixelRatio; c.shadowOffsetX = c.shadowOffsetY = 2 * devicePixelRatio;
+  c.fillStyle = fade(c, 0, -size * .75, 0, size * .1, colors); c.fillText(text, 0, 0); c.restore();
+}
+function poster() {
+  const art = $('art'), px = devicePixelRatio, w = 720, h = 440; art.width = w * px; art.height = h * px;
+  const c = art.getContext('2d'); c.scale(px, px); sky(c, w, h);
+  const wide = h * .82 / 1.92; rocket(c, w * .64 + wide / 2, h * .48, wide);
+  lettering(c, 'TOY STORY 2', 36, 86, 52, [yellow, orange]);
+  lettering(c, 'BUZZ LIGHTYEAR', 36, 130, 31, ['#fff', 'rgb(184,242,158)']);
+  lettering(c, 'TO THE RESCUE', 36, 168, 31, ['rgb(184,242,158)', green]);
+}
+
+/* ---- the screens */
+function show() {
+  const p = state.phase, ready = p === 'ready' || p === 'playing', building = p === 'building';
+  $('ask').hidden = ready || building; $('work').hidden = $('cancel').hidden = !building; $('big').hidden = building;
+  $('big').innerHTML = ready ? '<svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M1 0l15 9L1 18z"/></svg>' + (p === 'playing' ? 'Playing' : 'Play') : 'Choose Disc';
+  $('big').className = ready ? 'big wide' : 'big'; $('more').hidden = !ready; $('update').hidden = !ready || !state.outdated;
+  for (const e of [$('big'), $('more'), $('update')]) e.disabled = p === 'playing';
+  for (const e of $('foot').querySelectorAll('select, input, button')) e.disabled = p === 'playing' || building;
+  $('problem').hidden = !state.problem; $('problem').firstElementChild.textContent = state.problem || '';
+  if (!ready) $('menu').hidden = true;
+}
+function read(s) {
+  const was = state.phase; state = s;
+  const sizes = [[960, 540], [1280, 720], [1600, 900], [1920, 1080], [2560, 1440], [960, 720], [1280, 960]].filter(z => z[0] <= s.width && z[1] <= s.height).map(z => [z.join('x'), z.join(' × ') + ' window']);
+  $('screen').replaceChildren(...sizes.concat([['full', 'Full screen']]).map(([v, t]) => new Option(t, v)));
+  $('screen').value = s.screen; if (!$('screen').value) $('screen').selectedIndex = 0;
+  $('sound').checked = s.sound === '1';
+  if (s.phase === 'building' && was !== 'building') progress(0, 'Reading the disc image');
+  if (s.picture !== shownUrl) {
+    shownUrl = s.picture; $('picture').hidden = true;
+    if (s.picture) { $('picture').onload = () => $('picture').hidden = false; $('picture').src = s.picture; }
+  }
+  show();
+}
+function progress(percent, step) {
+  $('track').firstElementChild.style.width = percent + '%'; $('track').setAttribute('aria-valuenow', percent); $('step').textContent = step; $('percent').textContent = percent + '%';
+}
+const act = what => { $('menu').hidden = true; if (what === 'controls') { $('sheet').hidden = false; $('sheet').querySelector('.done').focus(); } else tell(what); };
+const save = () => tell('set', { screen: $('screen').value, sound: $('sound').checked ? '1' : '0' });
+document.querySelectorAll('[data-do]').forEach(b => b.onclick = () => act(b.dataset.do));
+$('big').onclick = () => { if (state.phase === 'ready') { save(); tell('play'); } else tell('pick'); };
+$('screen').onchange = $('sound').onchange = save;
+$('more').onclick = e => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; if (!$('menu').hidden) $('menu').firstElementChild.focus(); };
+$('sheet').querySelector('.done').onclick = () => $('sheet').hidden = true;
+document.onclick = e => { if (!$('menu').contains(e.target)) $('menu').hidden = true; };
+document.onkeydown = e => {
+  const items = [...$('menu').querySelectorAll('button')], at = items.indexOf(document.activeElement);
+  if (e.key === 'Escape') $('menu').hidden = $('sheet').hidden = true;
+  else if (!$('menu').hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); e.preventDefault(); }
+  else if (e.key === 'Enter' && document.activeElement === document.body && $('sheet').hidden && !$('big').hidden) $('big').click();
+  else if (e.key === 'F5' || (e.ctrlKey && 'rpfsu'.includes(e.key))) e.preventDefault();
+};
+matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', poster);
+poster();
+if (host) {
+  host.addEventListener('message', e => {
+    const m = e.data;
+    if (m.type === 'state') read(m); else if (m.type === 'progress') progress(m.percent, m.step); else if (m.type === 'over') $('over').hidden = !m.on;
+  });
+  show(); tell('ready');
+} else {                                        // in a browser: ?phase=ready&picture=..., to look at the screens
+  const q = new URLSearchParams(location.search);
+  read({ phase: q.get('phase') || 'needsDisc', screen: '1280x720', sound: '1', width: 1900, height: 1000, picture: q.get('picture') || '', problem: q.get('problem') || '', outdated: q.has('outdated') });
+  if (q.get('phase') === 'building') progress(62, 'Compiling the game');
+}
+</script>
+</body>
+</html>

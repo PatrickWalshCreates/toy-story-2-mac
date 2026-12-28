@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toy Story 2: Buzz Lightyear to the Rescue for Apple Silicon</title>
+<meta name="description" content="Play your own copy of Toy Story 2: Buzz Lightyear to the Rescue (PC, 1999) natively on an Apple Silicon Mac. Rebuilt in C from your disc, on your computer.">
+<meta property="og:title" content="Toy Story 2: Buzz Lightyear to the Rescue for Apple Silicon">
+<meta property="og:image" content="https://patrickwalshcreates.github.io/toy-story-2-mac/launcher.png">
+<link rel="icon" href="icon.png">
+<style>
+:root{--night:#080f26;--blue:#0d3d94;--violet:#5c299e;--green:#66c738;--orange:#ff8514;--yellow:#ffdb24;--card:#0a1230ee;--paper:#f1f4ff}
+*{box-sizing:border-box}
+html{background:var(--night)}
+body{margin:0;color:var(--paper);font:1.0625rem/1.6 system-ui,sans-serif;min-height:100vh;
+background:radial-gradient(1.5px 1.5px at 40px 60px,#fff,#0000),radial-gradient(1px 1px at 130px 190px,#fffc,#0000),radial-gradient(2px 2px at 260px 110px,#fff9,#0000),radial-gradient(1px 1px at 310px 270px,#fff,#0000),radial-gradient(1.5px 1.5px at 190px 320px,#fffa,#0000),linear-gradient(160deg,var(--night),var(--blue) 45%,var(--violet) 85%);
+background-size:360px 360px,360px 360px,360px 360px,360px 360px,360px 360px,100% 100%;background-attachment:fixed}
+main{max-width:66rem;margin:auto;padding:3rem 1.25rem 3rem}
+h1,h2{line-height:1.08;text-wrap:balance;font-stretch:expanded;font-weight:900}
+h1{font-size:clamp(2.1rem,5vw,3.3rem);margin:0 0 1rem;color:var(--yellow);text-shadow:0 3px 0 #0008,0 0 24px #0009}
+h1 span{display:block;font-size:.62em;color:#c3f3a8;margin-top:.35em}
+h2{font-size:1.45rem;margin:0 0 .9rem;color:var(--yellow)}
+a{color:var(--yellow)}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem;align-items:center;margin-bottom:3rem}
+.hero p{font-size:1.2rem;margin:0 0 1.6rem}
+.hero img{width:100%;height:auto;display:block;border-radius:12px;box-shadow:0 14px 44px #000b}
+.get{display:inline-block;background:linear-gradient(var(--yellow),var(--orange));color:#170b00;font-weight:800;font-size:1.2rem;padding:.8rem 1.6rem;border-radius:10px;text-decoration:none;box-shadow:0 3px 12px #0009}
+.get:hover{filter:brightness(1.08)}
+.buttons{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center}
+.soon{display:inline-block;padding:.7rem 1.1rem;border:2px dashed #ffffff80;border-radius:10px;font-weight:650}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.small{display:block;margin-top:.8rem;font-size:.95rem}
+section:not(.hero){background:var(--card);border-radius:14px;box-shadow:0 8px 24px #0007;padding:1.5rem 1.8rem;margin-bottom:1.75rem}
+section>p{margin-top:0}section>:last-child{margin-bottom:0}
+ol,ul{margin-top:0;padding-left:1.4rem}li{margin-bottom:.6rem}li::marker{color:var(--green);font-weight:800}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1.75rem}
+footer{font-size:.92rem}
+@media(max-width:52rem){.hero,.pair{grid-template-columns:1fr}.pair{gap:0}main{padding-top:2rem}section:not(.hero){padding:1.2rem}}
+</style>
+</head>
+<body>
+<main>
+<section class="hero">
+<div>
+<h1>Toy Story 2 <span>Buzz Lightyear to the Rescue, on Apple Silicon</span></h1>
+<p>Bring your own disc from 1999. The launcher translates the original PC game to C and builds it as a native Mac program, right on your computer.</p>
+<div class="buttons"><a class="get" href="https://github.com/PatrickWalshCreates/toy-story-2-mac/releases/latest/download/Toy-Story-2-Mac.dmg">Download for Mac</a>
+<span class="soon">Windows version coming soon</span></div>
+<span class="small"><strong><a id="version" href="https://github.com/PatrickWalshCreates/toy-story-2-mac/releases/latest">Version 0.1.0</a></strong></span>
+<span class="small">Free. Apple Silicon with macOS 15 or later.</span>
+</div>
+<img src="launcher.png" width="1440" height="1220" alt="The launcher: a rocket over a green planet, and a button to choose your disc image">
+</section>
+
+<section>
+<h2>Get it running</h2>
+<ol>
+<li>Drag the app from the disk image to Applications, then open it.</li>
+<li>macOS blocks it the first time, because the app isn’t notarized by Apple. Go to <strong>System Settings → Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>.</li>
+<li>Click <strong>Choose Disc</strong> and pick the ISO image of your disc. If your Mac lacks Apple’s free Command Line Tools, the launcher offers to install them.</li>
+<li>Wait about half a minute, then click <strong>Play</strong>.</li>
+</ol>
+</section>
+
+<div class="pair">
+<section>
+<h2>What you need</h2>
+<ul>
+<li>An ISO image of your own English PC disc of <em>Toy Story 2: Buzz Lightyear to the Rescue</em> (1999). No game files are included or offered here, and other releases aren’t supported.</li>
+<li>A Mac with Apple Silicon and macOS 15 or later.</li>
+<li>2 GB of free space while building.</li>
+</ul>
+</section>
+<section>
+<h2>What to expect</h2>
+<ul>
+<li>The original game: all 15 levels, films, music and saves.</li>
+<li>60 pictures a second at 2560 × 1440, up to 4K.</li>
+<li>Widescreen that shows more of the world at the sides, or the original 4:3.</li>
+<li><strong>F1</strong> opens settings for the picture, sound and controls. Its Extras can open every level or give endless lives.</li>
+<li>Tested on one Mac so far. Gamepad support is in, but not yet tried with a real one.</li>
+</ul>
+</section>
+</div>
+
+<section>
+<h2>Windows</h2>
+<p>A version for 64-bit Windows 10 and 11 is built and being tested. It will appear here once it has proven itself on a real PC.</p>
+</section>
+
+<section>
+<h2>About</h2>
+<p>The original 32-bit Windows game, translated to C and compiled to run natively on Apple Silicon. New C code takes the place of the old Windows and DirectX parts it relied on. The game’s own logic stays as it was.</p>
+<p>By PatrickWalshCreates. Built with the original <a href="https://github.com/sanyokkua/nfs-classics-pc-recompile">NFS Classics for Apple Silicon</a> project by Oleksandr Kostenko (sanyokkua), with guidance from a very helpful AI.</p>
+</section>
+
+<footer>
+<p><a href="https://github.com/PatrickWalshCreates/toy-story-2-mac">Source code</a> under GPL-3.0-or-later. Something wrong? <a href="https://github.com/PatrickWalshCreates/toy-story-2-mac/issues">Report it</a>.</p>
+<p>Unofficial fan project, not affiliated with or endorsed by Disney, Pixar, Activision or Traveller’s Tales. Toy Story and Buzz Lightyear are trademarks of Disney and Pixar.</p>
+</footer>
+</main>
+<script>
+// The version above is the one when this page was written; ask GitHub for the newest. If that fails, the written one stays.
+fetch('https://api.github.com/repos/PatrickWalshCreates/toy-story-2-mac/releases/latest').then(r => r.ok ? r.json() : Promise.reject()).then(r => {
+  const day = new Date(r.published_at).toLocaleDateString('en-US', {year: 'numeric', month: 'long', day: 'numeric'});
+  document.getElementById('version').textContent = `Version ${r.tag_name.replace(/^v/, '')}, ${day}`;
+}).catch(() => {});
+</script>
+</body>
+</html>
